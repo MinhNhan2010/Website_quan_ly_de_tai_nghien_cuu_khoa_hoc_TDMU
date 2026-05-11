@@ -1,0 +1,207 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  password      String
+  name          String
+  phone         String?
+  role          String    @default("STUDENT") // ADMIN, LECTURER, STUDENT
+  departmentId  String?
+  department    Department? @relation(fields: [departmentId], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  topicMembers    TopicMember[]
+  ownedTopics     ResearchTopic[]   @relation("TopicOwner")
+  advisedTopics   ResearchTopic[]   @relation("TopicAdvisor")
+  reviews         Review[]
+  profile         ScientificProfile?
+  publications    Publication[]
+  notifications   Notification[]
+  registrations   StudentRegistration[]
+  sentMessages    Message[]         @relation("MessageSender")
+  receivedMessages Message[]        @relation("MessageReceiver")
+  uploadedFiles   FileUpload[]      @relation("FileUploader")
+  reviewedFiles   FileUpload[]      @relation("FileReviewer")
+  comments        Comment[]
+}
+
+model Department {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  name      String
+  type      String    @default("KHOA") // BAN, KHOA, VIEN, TRUONG, TRUNG_TAM
+  createdAt DateTime  @default(now())
+
+  users     User[]
+  programs  Program[]
+  topics    ResearchTopic[]
+}
+
+model Program {
+  id           String     @id @default(cuid())
+  code         String     @unique
+  name         String
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id])
+  createdAt    DateTime   @default(now())
+
+  registrations StudentRegistration[]
+}
+
+model StudentRegistration {
+  id          String   @id @default(cuid())
+  studentId   String
+  student     User     @relation(fields: [studentId], references: [id])
+  mssv        String
+  className   String
+  programId   String
+  program     Program  @relation(fields: [programId], references: [id])
+  address     String?
+  status      String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ResearchTopic {
+  id            String    @id @default(cuid())
+  title         String
+  description   String?
+  field         String?
+  startDate     DateTime?
+  endDate       DateTime?
+  status        String    @default("PROPOSED") // PROPOSED, REVIEWING, IN_PROGRESS, COMPLETED, REJECTED
+  budget        Float?
+  year          Int       @default(2026)
+  viewCount     Int       @default(0)
+  videoUrl      String?
+  keywords      String?   // comma-separated keywords
+
+  ownerId       String
+  owner         User      @relation("TopicOwner", fields: [ownerId], references: [id])
+  advisorId     String?
+  advisor       User?     @relation("TopicAdvisor", fields: [advisorId], references: [id])
+  departmentId  String?
+  department    Department? @relation(fields: [departmentId], references: [id])
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  members       TopicMember[]
+  reviews       Review[]
+  comments      Comment[]
+}
+
+model TopicMember {
+  id        String        @id @default(cuid())
+  topicId   String
+  topic     ResearchTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User          @relation(fields: [userId], references: [id])
+  role      String        @default("MEMBER") // LEADER, MEMBER
+  joinedAt  DateTime      @default(now())
+
+  @@unique([topicId, userId])
+}
+
+model Review {
+  id          String        @id @default(cuid())
+  topicId     String
+  topic       ResearchTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  reviewerId  String
+  reviewer    User          @relation(fields: [reviewerId], references: [id])
+  score       Float?
+  comment     String?
+  decision    String        @default("PENDING") // PENDING, APPROVED, REJECTED, REVISION
+  reviewedAt  DateTime      @default(now())
+}
+
+model ScientificProfile {
+  id              String  @id @default(cuid())
+  userId          String  @unique
+  user            User    @relation(fields: [userId], references: [id])
+  degree          String? // TS, ThS, CN, PGS, GS  
+  specialization  String?
+  education       String? // JSON string
+  experience      String? // JSON string
+  languages       String? // JSON string
+  researchAreas   String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Publication {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  title       String
+  type        String   // JOURNAL, CONFERENCE, BOOK, PATENT, OTHER
+  scope       String?  // INTERNATIONAL, DOMESTIC
+  journal     String?
+  year        Int?
+  authors     String?
+  doi         String?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  message   String
+  type      String   @default("INFO") // INFO, SUCCESS, WARNING, ERROR
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+model Message {
+  id         String   @id @default(cuid())
+  senderId   String
+  sender     User     @relation("MessageSender", fields: [senderId], references: [id])
+  receiverId String
+  receiver   User     @relation("MessageReceiver", fields: [receiverId], references: [id])
+  content    String
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+}
+
+model FileUpload {
+  id          String   @id @default(cuid())
+  fileName    String
+  fileType    String   // DOCX, PPTX
+  fileSize    Int
+  filePath    String
+  description String?
+  status      String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  feedback    String?
+  reviewerId  String?
+  reviewer    User?    @relation("FileReviewer", fields: [reviewerId], references: [id])
+  uploaderId  String
+  uploader    User     @relation("FileUploader", fields: [uploaderId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Comment {
+  id        String        @id @default(cuid())
+  topicId   String
+  topic     ResearchTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User          @relation(fields: [userId], references: [id])
+  content   String
+  parentId  String?
+  parent    Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  replies   Comment[]     @relation("CommentReplies")
+  createdAt DateTime      @default(now())
+}
